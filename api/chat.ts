@@ -1,25 +1,33 @@
-import { GoogleGenAI } from '@google/genai';
-
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const message = req.body?.message || req.body?.query || req.body?.prompt;
-  const contextAnalysis = req.body?.contextAnalysis || req.body?.wasteContext || req.body?.context;
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+
+  const message = body?.message || body?.query || body?.prompt;
+  const contextAnalysis = body?.contextAnalysis || body?.wasteContext || body?.context;
 
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'Message string is required' });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return res.status(500).json({ error: 'GEMINI_API_KEY is missing in Vercel Environment Variables' });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(200).json({
+      reply: '⚠️ `GEMINI_API_KEY` Vercel mein nahi mili. Vercel Settings > Environment Variables mein check karein.',
+      source: 'system',
+    });
   }
 
-  try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-    const systemInstruction = `You are "UDBHAV AI", the resident waste-to-value resource intelligence specialist on the UDBHAV platform.
+  const systemInstruction = `You are "UDBHAV AI", the resident waste-to-value resource intelligence specialist on the UDBHAV platform.
 UDBHAV transforms agricultural, municipal, and industrial waste streams into renewable bio-energy, standardized fuel pellets, Compressed Biogas (CBG), biochar, and nutrient-rich organic fertilizers.
 
 Current Analyzed Waste Context (if any):
@@ -42,21 +50,44 @@ Guidelines:
 3. Always maintain a courteous, supportive, and scientific tone.
 4. Include the disclaimer at the end of guidance: "UDBHAV AI provides decision-support estimates. Consult accredited laboratories and technical feasibility consultants before major capital investments."`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: message,
-      config: {
-        systemInstruction,
-      },
-    });
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: message }],
+            },
+          ],
+        }),
+      }
+    );
 
-    if (response && response.text) {
-      return res.status(200).json({ reply: response.text, source: 'gemini-2.5-flash' });
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(200).json({
+        reply: `⚠️ **Gemini API Error:** ${data?.error?.message || response.statusText}`,
+        source: 'api-error',
+      });
     }
 
-    return res.status(500).json({ error: 'Empty response from Gemini' });
-  } catch (error: any) {
-    console.error('Gemini API Error:', error);
-    return res.status(500).json({ error: error?.message || 'Failed to generate AI response' });
+    const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return res.status(200).json({
+      reply: replyText || 'No response generated.',
+      source: 'gemini-2.5-flash',
+    });
+  } catch (err: any) {
+    return res.status(200).json({
+      reply: `⚠️ **Server Error:** ${err?.message || 'Unknown error'}`,
+      source: 'server-error',
+    });
   }
 }
