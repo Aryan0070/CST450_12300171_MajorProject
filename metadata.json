@@ -1,0 +1,6 @@
+{
+  "name": "UDBHAV — AI-Powered Resource Discovery Platform",
+  "description": "Transforms waste streams into actionable resource intelligence, waste-to-value pathway recommendations, energy/economic/environmental prediction, what-if simulations, and nearby facility matching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
