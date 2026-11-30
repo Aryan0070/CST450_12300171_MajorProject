@@ -50,7 +50,7 @@ Guidelines:
 3. Always maintain a courteous, supportive, and scientific tone.
 4. Include the disclaimer at the end of guidance: "UDBHAV AI provides decision-support estimates. Consult accredited laboratories and technical feasibility consultants before major capital investments."`;
 
-  const models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+ const models = ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'];
   let lastError = 'Unknown error';
 
   for (const model of models) {
