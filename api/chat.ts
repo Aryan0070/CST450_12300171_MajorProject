@@ -22,7 +22,7 @@ export default async function handler(req: any, res: any) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(200).json({
-      reply: '⚠️ `GEMINI_API_KEY` Vercel mein nahi mili. Vercel Settings > Environment Variables mein check karein.',
+      reply: '⚠️ `GEMINI_API_KEY` Vercel mein nahi mili.',
       source: 'system',
     });
   }
@@ -50,44 +50,47 @@ Guidelines:
 3. Always maintain a courteous, supportive, and scientific tone.
 4. Include the disclaimer at the end of guidance: "UDBHAV AI provides decision-support estimates. Consult accredited laboratories and technical feasibility consultants before major capital investments."`;
 
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: message }],
+  const models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+  let lastError = 'Unknown error';
+
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemInstruction }],
             },
-          ],
-        }),
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: message }],
+              },
+            ],
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok && data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+        return res.status(200).json({
+          reply: data.candidates[0].content.parts[0].text,
+          source: model,
+        });
       }
-    );
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return res.status(200).json({
-        reply: `⚠️ **Gemini API Error:** ${data?.error?.message || response.statusText}`,
-        source: 'api-error',
-      });
+      lastError = data?.error?.message || response.statusText;
+    } catch (err: any) {
+      lastError = err?.message || 'Network error';
     }
-
-    const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return res.status(200).json({
-      reply: replyText || 'No response generated.',
-      source: 'gemini-3.8-flash',
-    });
-  } catch (err: any) {
-    return res.status(200).json({
-      reply: `⚠️ **Server Error:** ${err?.message || 'Unknown error'}`,
-      source: 'server-error',
-    });
   }
+
+  return res.status(200).json({
+    reply: `⚠️ **Gemini API Busy:** ${lastError}`,
+    source: 'api-error',
+  });
 }
