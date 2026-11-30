@@ -82,7 +82,7 @@ Guidelines:
     const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     return res.status(200).json({
       reply: replyText || 'No response generated.',
-      source: 'gemini-2.5-flash',
+      source: 'gemini-3.8-flash',
     });
   } catch (err: any) {
     return res.status(200).json({
